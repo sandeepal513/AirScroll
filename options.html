@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AirScroll settings</title>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body class="options">
+  <div class="row between"><h1>AirScroll settings</h1><span id="saved" class="muted" role="status"></span></div>
+  <p class="muted">Changes apply immediately, even while scrolling is running.</p>
+
+  <div class="field">
+    <label for="mode">Control mode</label>
+    <select id="mode" data-pref="mode"><option value="gesture">Hand gestures (palm = down, two fingers = up)</option><option value="motion">Open palm, then move hand up / down</option></select>
+    <span class="help">Gestures scroll for as long as you hold them. A fist or no hand always stops.</span>
+  </div>
+  <div class="field">
+    <div class="row between"><label for="pointSpeed">Scroll speed (gestures)</label><span class="value" id="pointSpeed-v"></span></div>
+    <input type="range" id="pointSpeed" data-pref="pointSpeed" step="1" />
+    <span class="help">How fast the page scrolls while you hold a gesture.</span>
+  </div>
+  <div class="field">
+    <div class="row between"><label for="gain">Sensitivity (move hand mode)</label><span class="value" id="gain-v"></span></div>
+    <input type="range" id="gain" data-pref="gain" step="50" />
+    <span class="help">How many pixels a hand movement scrolls. Raise it if you have to move far.</span>
+  </div>
+  <div class="field">
+    <div class="row between"><label for="deadZone">Dead zone</label><span class="value" id="deadZone-v"></span></div>
+    <input type="range" id="deadZone" data-pref="deadZone" step="0.001" />
+    <span class="help">Movement smaller than this is ignored. Raise it if the page jitters.</span>
+  </div>
+  <div class="field">
+    <div class="row between"><label for="alpha">Smoothing</label><span class="value" id="alpha-v"></span></div>
+    <input type="range" id="alpha" data-pref="alpha" step="0.05" />
+    <span class="help">Lower is smoother but slower to respond. 1 turns smoothing off.</span>
+  </div>
+  <div class="field">
+    <div class="row between"><label for="maxDelta">Max speed</label><span class="value" id="maxDelta-v"></span></div>
+    <input type="range" id="maxDelta" data-pref="maxDelta" step="5" />
+    <span class="help">Largest scroll step per camera frame, in pixels.</span>
+  </div>
+  <div class="field">
+    <div class="row between"><label for="fps">Camera frame rate</label><span class="value" id="fps-v"></span></div>
+    <input type="range" id="fps" data-pref="fps" step="1" />
+    <span class="help">Hand-tracking frames per second. Lower it if your computer struggles.</span>
+  </div>
+  <div class="field">
+    <div class="row"><input type="checkbox" id="invert" data-pref="invert" /><label for="invert">Reverse direction</label></div>
+    <span class="help">Swap which gesture scrolls up and which scrolls down.</span>
+  </div>
+  <div class="row" style="margin-top:16px"><button id="reset">Reset to defaults</button></div>
+  <script type="module" src="/src/options.js"></script>
+</body>
+</html>

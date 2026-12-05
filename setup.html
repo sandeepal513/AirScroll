@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AirScroll camera setup</title>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body class="options">
+  <div class="stack">
+    <h1>Allow the camera for AirScroll</h1>
+    <p>AirScroll needs your webcam once to see your hand gestures. It then runs quietly in the background:
+       no video is shown, saved or sent anywhere.</p>
+    <div class="row"><button id="allow" class="primary">Allow camera</button><span id="result" role="status"></span></div>
+    <p id="help" class="muted"></p>
+  </div>
+  <script type="module" src="/src/setup.js"></script>
+</body>
+</html>
