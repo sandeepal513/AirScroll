@@ -32,6 +32,12 @@
         "default": "Alt+Shift+S"
       },
       "description": "Stop AirScroll gesture scrolling"
+    },
+    "toggle-scrolling": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Start or stop AirScroll gesture scrolling"
     }
   },
   "content_scripts": [

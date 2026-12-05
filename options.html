@@ -8,7 +8,18 @@
 </head>
 <body class="options">
   <div class="row between"><h1>AirScroll settings</h1><span id="saved" class="muted" role="status"></span></div>
-  <p class="muted">Changes apply immediately, even while scrolling is running.</p>
+  <p class="muted">Changes apply immediately, even while scrolling is running. Shortcuts: <code>Alt+Shift+A</code> toggle, <code>Alt+Shift+S</code> stop.</p>
+
+  <div class="field">
+    <label>Presets</label>
+    <div class="row">
+      <button type="button" data-preset="reading">Slow reading</button>
+      <button type="button" data-preset="balanced">Balanced</button>
+      <button type="button" data-preset="skim">Fast skim</button>
+      <button type="button" id="openPreview">Open camera preview</button>
+    </div>
+    <span class="help">Quickly tune scroll speed, smoothing, and dead zone.</span>
+  </div>
 
   <div class="field">
     <label for="mode">Control mode</label>
@@ -46,8 +57,30 @@
     <span class="help">Hand-tracking frames per second. Lower it if your computer struggles.</span>
   </div>
   <div class="field">
+    <div class="row between"><label for="idleMinutes">Auto-sleep after no hand</label><span class="value" id="idleMinutes-v"></span></div>
+    <input type="range" id="idleMinutes" data-pref="idleMinutes" step="1" />
+    <span class="help">Automatically stop the camera after this many minutes with no hand visible (0 = never).</span>
+  </div>
+  <div class="field">
     <div class="row"><input type="checkbox" id="invert" data-pref="invert" /><label for="invert">Reverse direction</label></div>
     <span class="help">Swap which gesture scrolls up and which scrolls down.</span>
+  </div>
+  <div class="field">
+    <div class="row"><input type="checkbox" id="horizontal" data-pref="horizontal" /><label for="horizontal">Enable horizontal scrolling</label></div>
+    <span class="help">In gesture mode, tilt an open palm sideways to scroll left or right. In move-hand mode, move palm left/right.</span>
+  </div>
+  <div class="field">
+    <div class="row"><input type="checkbox" id="momentum" data-pref="momentum" /><label for="momentum">Smooth momentum</label></div>
+    <span class="help">Ease out smoothly when releasing a gesture. Making a fist always stops immediately.</span>
+  </div>
+  <div class="field">
+    <div class="row"><input type="checkbox" id="showHud" data-pref="showHud" /><label for="showHud">Show floating on-page indicator</label></div>
+    <span class="help">Display a small non-clickable badge in the bottom-right corner while scrolling.</span>
+  </div>
+  <div class="field">
+    <label for="disabledHosts">Paused sites (one hostname per line)</label>
+    <textarea id="disabledHosts" data-pref="disabledHosts" rows="3" placeholder="docs.google.com&#10;figma.com"></textarea>
+    <span class="help">AirScroll will not scroll pages on these domains.</span>
   </div>
   <div class="row" style="margin-top:16px"><button id="reset">Reset to defaults</button></div>
   <script type="module" src="/src/options.js"></script>

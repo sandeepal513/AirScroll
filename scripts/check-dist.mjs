@@ -4,7 +4,7 @@ import { Script } from 'node:vm';
 let failed = false;
 const fail = (m) => { console.error('FAIL: ' + m); failed = true; };
 
-for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'setup.html', 'offscreen.html', 'options.html',
+for (const f of ['manifest.json', 'background.js', 'content.js', 'popup.html', 'setup.html', 'offscreen.html', 'options.html', 'preview.html',
                  'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm']) {
   if (!existsSync('dist/' + f)) fail('dist/' + f + ' is missing');
 }
@@ -14,7 +14,7 @@ if (existsSync('dist/content.js')) {
   catch (e) { fail('dist/content.js is not a classic script: ' + e.message); }
 }
 // No remote scripts in extension pages.
-for (const f of ['popup.html', 'setup.html', 'offscreen.html', 'options.html']) {
+for (const f of ['popup.html', 'setup.html', 'offscreen.html', 'options.html', 'preview.html']) {
   if (existsSync('dist/' + f) && /<script[^>]+src=["']https?:/i.test(readFileSync('dist/' + f, 'utf8'))) fail(f + ' loads a remote script');
 }
 if (!existsSync('dist/models/hand_landmarker.task')) {

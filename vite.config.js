@@ -11,6 +11,7 @@ export default defineConfig({
         setup: resolve('setup.html'),
         offscreen: resolve('offscreen.html'),
         options: resolve('options.html'),
+        preview: resolve('preview.html'),
         background: resolve('src/background.js'),
         content: resolve('src/content.js')
       },

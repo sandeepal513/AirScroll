@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AirScroll camera preview</title>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body class="controller">
+  <div class="stack">
+    <div class="row between">
+      <h1>AirScroll camera preview</h1>
+      <span id="status" class="pill" data-status="off" role="status">Off</span>
+    </div>
+    <p class="muted">Optional preview for checking lighting, framing, and gestures. Closing or hiding this preview leaves background tracking unaffected.</p>
+
+    <div class="row">
+      <button id="camToggle" class="primary">Allow &amp; show camera</button>
+      <button id="scrollToggle">Start scrolling</button>
+      <button id="settings">Settings</button>
+    </div>
+
+    <div class="stage">
+      <div class="preview">
+        <video id="video" muted playsinline></video>
+        <canvas id="overlay"></canvas>
+      </div>
+      <div id="gauge" class="gauge" data-live="false" title="Scroll speed &amp; direction">
+        <div id="mark" class="mark"></div>
+      </div>
+    </div>
+
+    <div class="row between note">
+      <span id="readout">Camera preview is hidden. Click “Allow &amp; show camera” to view.</span>
+      <span id="delta">dx 0 · dy 0 px</span>
+    </div>
+    <p id="hint" class="hint"></p>
+  </div>
+  <script type="module" src="/src/preview.js"></script>
+</body>
+</html>

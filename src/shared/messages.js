@@ -7,7 +7,9 @@ export const MSG = Object.freeze({
   GET_STATUS: 'GET_STATUS',
   SCROLL_DELTA: 'SCROLL_DELTA',
   RESET_MOTION: 'RESET_MOTION',
-  STATUS: 'STATUS'
+  STATUS: 'STATUS',
+  PREVIEW_STATE: 'PREVIEW_STATE',
+  PREVIEW_FRAME: 'PREVIEW_FRAME'
 });
 
 export const STATUS = Object.freeze({

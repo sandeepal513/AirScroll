@@ -3,29 +3,23 @@
 import { MSG, STATUS } from './shared/messages.js';
 import { DEFAULTS, sanitize } from './shared/defaults.js';
 import { createTracker } from './vision/tracker.js';
-import { classifyHand, palmCenter, createGate } from './vision/gestures.js';
-import { createMotion } from './vision/motion.js';
-import { createPointing } from './vision/pointing.js';
+import { createScrollPipeline } from './vision/pipeline.js';
 
 const video = document.getElementById('video');
 let prefs = { ...DEFAULTS };
 let stream = null, tracker = null, worker = null, sessionId = null;
-let motion = null, pointing = null, gate = null;
-let running = false, inflight = false, lastSentAt = 0, lastT = 0, lastDetectT = -1;
+const pipeline = createScrollPipeline(prefs);
+let running = false, inflight = false, previewActive = false;
+let lastSentAt = 0, lastT = 0, lastDetectT = -1, noHandSince = null;
 let currentKey = null, hint = '', hintAt = 0;
 
 const send = (m) => chrome.runtime.sendMessage(m).catch(() => null);
 
-function resetMotion() { motion?.reset(); pointing?.reset(); gate?.reset(); }
-function buildEngines() {
-  motion = createMotion(prefs);
-  pointing = createPointing({ speed: prefs.pointSpeed, invert: prefs.invert });
-  gate = createGate();
-}
+function resetMotion() { pipeline.reset(); }
 async function fetchPrefs() {
   const r = await send({ type: MSG.GET_PREFS });
   prefs = sanitize(r?.prefs);
-  buildEngines();
+  pipeline.updatePrefs(prefs);
 }
 
 function setStatus(status, detail = hint) {
@@ -50,7 +44,8 @@ function stopLocal() {
   tracker = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null; video.srcObject = null;
-  resetMotion(); sessionId = null; inflight = false; lastT = 0; lastDetectT = -1;
+  resetMotion(); sessionId = null; inflight = false;
+  lastT = 0; lastDetectT = -1; noHandSince = null;
 }
 
 function fatal(err) {
@@ -85,16 +80,22 @@ function onTick() {
 const HINTS = {
   'no-focus': 'Click the browser window you want to scroll.',
   'unsupported-page': 'This page can’t be scrolled (browser pages like chrome:// are blocked).',
-  'unsupported-window': 'Switch to a normal browser window.'
+  'unsupported-window': 'Switch to a normal browser window.',
+  'site-disabled': 'AirScroll is paused on this site.'
 };
 
-function sendDelta(px) {
+function sendDelta(dx, dy) {
   if (inflight) return; // backpressure: drop instead of queueing stale motion
   inflight = true; lastSentAt = performance.now();
-  chrome.runtime.sendMessage({ type: MSG.SCROLL_DELTA, delta: px, ts: Date.now(), sessionId })
+  chrome.runtime.sendMessage({ type: MSG.SCROLL_DELTA, delta: dy, deltaX: dx, ts: Date.now(), sessionId })
     .then((r) => { hint = r?.routed ? '' : HINTS[r?.reason] || ''; hintAt = performance.now(); })
     .catch(() => {})
     .finally(() => { inflight = false; });
+}
+
+function publishPreview(payload) {
+  if (!previewActive) return;
+  send({ type: MSG.PREVIEW_FRAME, ...payload });
 }
 
 function process(t) {
@@ -107,26 +108,37 @@ function process(t) {
   if (hint && t - hintAt > 2500) hint = '';
 
   const lm = tracker.detectForVideo(video, detectT).landmarks?.[0];
-  if (!lm) { gate.update('none'); resetMotion(); setStatus(STATUS.NO_HAND, ''); return; }
-
   const aspect = (video.videoWidth / video.videoHeight) || 4 / 3;
-  const { pose } = classifyHand(lm, { aspect });
-  let px = 0, armed = false;
+  const { pose, dir, dx, dy, armed, handPresent } = pipeline.step(lm, aspect, t);
 
-  if (prefs.mode === 'motion') {
-    // Open palm enables scrolling; moving the palm up/down scrolls.
-    armed = gate.update(pose);
-    if (armed) px = motion.update(palmCenter(lm).y, t); else { motion.reset(); }
-  } else {
-    // Hold a gesture: open palm scrolls down, two fingers (peace) scroll up. Fist/other stops.
-    const dir = pose === 'open' ? 'down' : pose === 'peace' ? 'up' : null;
-    armed = dir !== null;
-    px = pointing.update(dir, t);
+  if (dx !== 0 || dy !== 0) sendDelta(dx, dy);
+
+  if (!handPresent) {
+    if (noHandSince === null) noHandSince = t;
+    const idleMs = prefs.idleMinutes * 60_000;
+    if (idleMs > 0 && t - noHandSince >= idleMs) {
+      stopLocal();
+      send({ type: MSG.STOP, reason: 'idle' });
+      return;
+    }
+    setStatus(STATUS.NO_HAND, '');
+    publishPreview({ lm: null, pose, dir, dx, dy, status: STATUS.NO_HAND, aspect });
+    return;
   }
 
-  if (px !== 0) sendDelta(px);
-  if (pose === 'fist' || pose === 'neutral') setStatus(STATUS.PAUSED, '');
-  else setStatus(performance.now() - lastSentAt < 200 && px !== 0 ? STATUS.SCROLLING : armed ? STATUS.READY : STATUS.PAUSED, armed ? hint : '');
+  noHandSince = null;
+  let nextStatus;
+  let nextDetail = '';
+  if (pose === 'fist' || pose === 'neutral') {
+    nextStatus = STATUS.PAUSED;
+  } else {
+    nextStatus = performance.now() - lastSentAt < 200 && (dx !== 0 || dy !== 0)
+      ? STATUS.SCROLLING
+      : armed ? STATUS.READY : STATUS.PAUSED;
+    nextDetail = armed ? hint : '';
+  }
+  setStatus(nextStatus, nextDetail);
+  publishPreview({ lm, pose, dir, dx, dy, status: nextStatus, aspect });
 }
 
 async function boot() {
@@ -146,6 +158,7 @@ async function boot() {
     const res = await send({ type: MSG.START });
     if (!res?.ok) { stopLocal(); return; } // stopped while starting
     sessionId = res.sessionId;
+    previewActive = Boolean(res.previewActive);
     running = true;
     startTicker();
   } catch (err) {
@@ -158,6 +171,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type === MSG.STOP) stopLocal();
   else if (msg?.type === MSG.RESET_MOTION) resetMotion();
   else if (msg?.type === MSG.PREFS) fetchPrefs().then(() => { if (running) startTicker(); });
+  else if (msg?.type === MSG.PREVIEW_STATE) previewActive = Boolean(msg.active);
 });
 addEventListener('pagehide', stopLocal);
 
