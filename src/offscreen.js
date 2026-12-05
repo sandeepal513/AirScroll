@@ -11,7 +11,7 @@ const video = document.getElementById('video');
 let prefs = { ...DEFAULTS };
 let stream = null, tracker = null, worker = null, sessionId = null;
 let motion = null, pointing = null, gate = null;
-let running = false, inflight = false, lastSentAt = 0, lastT = 0;
+let running = false, inflight = false, lastSentAt = 0, lastT = 0, lastDetectT = -1;
 let currentKey = null, hint = '', hintAt = 0;
 
 const send = (m) => chrome.runtime.sendMessage(m).catch(() => null);
@@ -50,7 +50,7 @@ function stopLocal() {
   tracker = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null; video.srcObject = null;
-  resetMotion(); sessionId = null; inflight = false;
+  resetMotion(); sessionId = null; inflight = false; lastT = 0; lastDetectT = -1;
 }
 
 function fatal(err) {
@@ -59,20 +59,26 @@ function fatal(err) {
   send({ type: MSG.STATUS, status, detail }); // the service worker closes this document
 }
 
+function startIntervalFallback() {
+  worker?.terminate();
+  const id = setInterval(onTick, Math.round(1000 / prefs.fps));
+  worker = { terminate: () => clearInterval(id), postMessage() {} };
+}
+
 function startTicker() {
   worker?.terminate();
   try {
     worker = new Worker(new URL('./tick-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = onTick;
+    worker.onerror = () => { if (running) startIntervalFallback(); };
     worker.postMessage({ type: 'start', ms: Math.round(1000 / prefs.fps) });
   } catch {
-    const id = setInterval(onTick, Math.round(1000 / prefs.fps)); // fallback
-    worker = { terminate: () => clearInterval(id), postMessage() {} };
+    startIntervalFallback();
   }
 }
 
 function onTick() {
-  if (!running || video.readyState < 2) return;
+  if (!running || !tracker || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return;
   try { process(performance.now()); } catch (err) { fatal(err); }
 }
 
@@ -92,11 +98,15 @@ function sendDelta(px) {
 }
 
 function process(t) {
+  const detectT = Math.floor(t);
+  if (detectT <= lastDetectT) return; // MediaPipe requires strictly increasing timestamps
+  lastDetectT = detectT;
+
   if (lastT && t - lastT > 250) resetMotion(); // long gap: drop stale state
   lastT = t;
   if (hint && t - hintAt > 2500) hint = '';
 
-  const lm = tracker.detectForVideo(video, t).landmarks?.[0];
+  const lm = tracker.detectForVideo(video, detectT).landmarks?.[0];
   if (!lm) { gate.update('none'); resetMotion(); setStatus(STATUS.NO_HAND, ''); return; }
 
   const aspect = (video.videoWidth / video.videoHeight) || 4 / 3;
@@ -125,8 +135,14 @@ async function boot() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } });
     video.srcObject = stream;
     await video.play();
-    stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (running) fatal(new Error('Camera disconnected.')); }, { once: true });
+    let trackEnded = false;
+    const track = stream.getVideoTracks()[0];
+    track?.addEventListener('ended', () => {
+      trackEnded = true;
+      if (running) fatal(new Error('Camera disconnected.'));
+    }, { once: true });
     tracker = await createTracker();
+    if (trackEnded || track?.readyState === 'ended') throw new Error('Camera disconnected.');
     const res = await send({ type: MSG.START });
     if (!res?.ok) { stopLocal(); return; } // stopped while starting
     sessionId = res.sessionId;
